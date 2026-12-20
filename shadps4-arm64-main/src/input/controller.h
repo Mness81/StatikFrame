@@ -173,6 +173,11 @@ private:
     float m_stick_touch_x = 0.5f;
     float m_stick_touch_y = 0.5f;
     std::atomic<bool> m_headset_plays{false};
+    // While the headset's controllers play, the PC gamepad's buttons (and keys bound to buttons)
+    // are added to what the headset's controllers say, so both can be used together.
+    // Both are guarded by m_states_queue_mutex.
+    Libraries::Pad::OrbisPadButtonDataOffset m_pc_buttons{};
+    Libraries::Pad::OrbisPadButtonDataOffset m_headset_buttons{};
     bool m_connected = false;
     int m_connected_count = 0;
     u8 m_touch_count = 0;

@@ -144,6 +144,33 @@ static void NoteViewButtons(OrbisPadButtonDataOffset before, OrbisPadButtonDataO
 
 void GameController::Button(OrbisPadButtonDataOffset button, bool is_pressed) {
     if (HeadsetPlays()) {
+        // The headset's controllers play, but a button of the PC's gamepad (or a key bound to
+        // one) still counts: it is added to what the headset's controllers say. Nothing is
+        // taken over, and the headset's tracking goes on.
+        OrbisPadButtonDataOffset before;
+        OrbisPadButtonDataOffset after;
+        {
+            std::lock_guard lock(m_states_queue_mutex);
+            if (!HeadsetPlays()) {
+                return; // (The gamepad took the controller back a moment ago.)
+            }
+            if (is_pressed) {
+                m_pc_buttons |= button;
+            } else {
+                m_pc_buttons &= ~button;
+            }
+            before = m_state.buttonsState;
+            after = m_headset_buttons | m_pc_buttons;
+            if (after == before) {
+                return;
+            }
+            m_state.buttonsState = after;
+            m_state.time = Libraries::Kernel::sceKernelGetProcessTime();
+            m_states_queue.Push(m_state);
+        }
+        if (IsFirstController(this)) {
+            NoteViewButtons(before, after);
+        }
         return;
     }
     const auto before = m_state.buttonsState;
@@ -202,6 +229,8 @@ void GameController::ApplyHeadsetState(OrbisPadButtonDataOffset buttons,
         if (!HeadsetPlays()) {
             return;
         }
+        m_headset_buttons = buttons;
+        buttons |= m_pc_buttons; // the PC gamepad's buttons held meanwhile
         before = ApplyRemoteLocked(buttons, axes, touch_down, touch_x, touch_y);
     }
     if (IsFirstController(this)) {
@@ -217,6 +246,8 @@ void GameController::SetHeadsetPlays(bool plays) {
             return;
         }
         m_headset_plays.store(plays, std::memory_order_relaxed);
+        m_pc_buttons = {};
+        m_headset_buttons = {};
         // Whoever played until now leaves nothing held.
         static constexpr std::array<int, 6> Rest{128, 128, 128, 128, 0, 0};
         before = ApplyRemoteLocked({}, Rest, false, 0.5f, 0.5f);
