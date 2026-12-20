@@ -532,7 +532,10 @@ void WindowSDL::OnGamepadEvent(const SDL_Event* event) {
         switch (event->type) {
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             which = event->gbutton.which;
-            used = true;
+            // While the headset's controllers play, a button of the gamepad is played along
+            // with them (see GameController::Button) and takes nothing over. A stick, a
+            // trigger or the touchpad still does.
+            used = !controllers[0]->HeadsetPlays();
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
             which = event->gaxis.which;
